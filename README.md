@@ -1,6 +1,4 @@
 # Header OS 🐦
+<img width="564" height="492" alt="bird_no_background" src="https://github.com/user-attachments/assets/79eea649-9399-4cd4-9509-9039395a4d29" />
 
-    ![Header OS Logo](bird_no_background.png)
 
-    Моя самописная операционная система для Android/Termux (проект Tetris445).
-    Версия: v0.1.4
