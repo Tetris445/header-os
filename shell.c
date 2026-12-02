@@ -395,16 +395,25 @@ void run_shell() {
         if (!strlen(input)) continue;
         
         // УМНЫЙ ПАРСЕР (спецсимволы + пустые строки)
-        if (strlen(input) == 0) continue;
-        char *sp = strchr(input, ' ');
-        char *args = "";
-        if (sp) { *sp = '\0'; args = sp + 1; }
+        // --- БЕЗОПАСНЫЙ ПАРСЕР (FIXED) ---
+        char abuf[512] = {0}; 
         char *cmd = input;
-        
-        char abuf[512]; strncpy(abuf, args, 511); abuf[511]='\0';
-        char *sv2; 
-        char *a1=strtok_r(abuf," ",&sv2), *a2=strtok_r(NULL," ",&sv2), *a3=strtok_r(NULL," ",&sv2);
-        char *arg1=a1, *arg2=a2, *arg3=a3;
+        char *args = NULL;
+
+        char *sp = strchr(input, ' ');
+        if (sp) {
+            *sp = '\0';
+            args = sp + 1;
+            strncpy(abuf, args, sizeof(abuf) - 1);
+        }
+
+        char *sv2;
+        char *a1 = strtok_r(abuf, " ", &sv2);
+        char *a2 = strtok_r(NULL, " ", &sv2);
+        char *a3 = strtok_r(NULL, " ", &sv2);
+        char *arg1 = a1 ? a1 : "";
+        char *arg2 = a2 ? a2 : "";
+        char *arg3 = a3 ? a3 : "";
         
         if (strcmp(cmd, "help") == 0) print_help();
         else if (strcmp(cmd, "sysinfo") == 0) cmd_sysinfo();
@@ -543,76 +552,36 @@ void run_shell() {
                 }
             }
         }
-        else if (strcmp(cmd, "exit") == 0) { 
-            printf(C_BRIGHT_RED "Завершение сессии...\n" C_RESET);
-            kernel_shutdown(); 
-            break; 
-        }
-        // FIX И ZEW
-        else if (strcmp(cmd,"fix")==0) {
-            char fc[600]; snprintf(fc,sizeof(fc),"./fix.sh %s %s %s", arg1?arg1:"", arg2?arg2:"", arg3?arg3:""); system(fc);
-        }
-        else if (strcmp(cmd,"zew")==0) system("./zew.sh");
-        else if (strlen(cmd)==1 && (cmd[0]=='1'||cmd[0]=='2'||cmd[0]=='3')) {
-            if(cmd[0]=='3') { printf(C_BRIGHT_RED "[FIX] Откат...\n"C_RESET); system("./zew.sh"); }
-            else if(cmd[0]=='1') printf(C_GREEN "[FIX] Принято.\n"C_RESET);
-            else printf(C_YELLOW "[FIX] Пометка сделана.\n"C_RESET);
-        }
-        else if (strcmp(cmd, "cd") == 0) {
-            if (!arg1) {
-                const char *home = getenv("HOME");
-                if (home) chdir(home);
-            } else {
-                // Используем силу Termux: переходим через bash и узнаем путь
-                char sys_cmd[600];
-                snprintf(sys_cmd, sizeof(sys_cmd), "cd %s && pwd", arg1);
-                
-                FILE *fp = popen(sys_cmd, "r");
-                if (fp) {
-                    char new_path[512];
-                    if (fgets(new_path, sizeof(new_path), fp)) {
-                        new_path[strcspn(new_path, "\n")] = 0; 
-                        
-                        if (chdir(new_path) == 0) {
-                            printf(C_GREEN "[CD] Переход в: %s\n" C_RESET, new_path);
-                        } else {
-                            printf(C_BRIGHT_RED "[ERROR] Нет такой папки: %s\n" C_RESET, arg1);
-                        }
-                    }
-                    pclose(fp);
-                }
-            }
-        }
-
-                else if (strcmp(cmd, "cd") == 0) {
-            if (!arg1) { 
-                const char *home = getenv("HOME"); 
-                if (home) chdir(home); 
-            } else {
-                char sys_cmd[600];
-                snprintf(sys_cmd, sizeof(sys_cmd), "cd %s && pwd", arg1);
-                FILE *fp = popen(sys_cmd, "r");
-                if (fp) {
-                    char new_path[512];
-                    if (fgets(new_path, sizeof(new_path), fp)) {
-                        new_path[strcspn(new_path, "\n")] = 0;
-                        if (chdir(new_path) == 0) 
-                            printf(C_GREEN "[CD] OK: %s\n" C_RESET, new_path);
-                        else 
-                            printf(C_BRIGHT_RED "[ERROR] Нет папки: %s\n" C_RESET, arg1);
-                    }
-                    pclose(fp);
-                }
-            }
-        }
-
-        else printf(C_BRIGHT_RED "Неизвестная команда: %s\n" C_RESET, cmd);
         
-// free(temp_input);
+        // --- ПРОВЕРКА ВНЕШНИХ ПРОГРАММ (интегрировано в цепочку) ---
+        else if (strncmp(input, "python3 ", 8) == 0 || strcmp(input, "python3") == 0) {
+            char sys_exec[2048];
+            if (access("/data/data/com.termux/files/usr/bin/python3", F_OK) != -1) {
+                snprintf(sys_exec, sizeof(sys_exec), "/data/data/com.termux/files/usr/bin/python3 %s", input + 8);
+                system(sys_exec);
+            } else printf(C_BRIGHT_RED "python3 не найден\n" C_RESET);
+        }
+        else if (strncmp(input, "node ", 5) == 0 || strcmp(input, "node") == 0) {
+            char sys_exec[2048];
+            if (access("/data/data/com.termux/files/usr/bin/node", F_OK) != -1) {
+                snprintf(sys_exec, sizeof(sys_exec), "/data/data/com.termux/files/usr/bin/node %s", input + 5);
+                system(sys_exec);
+            } else printf(C_BRIGHT_RED "node не найден\n" C_RESET);
+        }
+        else if (strncmp(input, "awk ", 4) == 0 || strcmp(input, "awk") == 0) {
+            char sys_exec[2048];
+            if (access("/data/data/com.termux/files/usr/bin/awk", F_OK) != -1) {
+                snprintf(sys_exec, sizeof(sys_exec), "/data/data/com.termux/files/usr/bin/awk %s", input + 4);
+                system(sys_exec);
+            } else printf(C_BRIGHT_RED "awk не найден\n" C_RESET);
+        }
+        // --- ФИНАЛЬНАЯ ПРОВЕРКА НА НЕИЗВЕСТНЫЕ КОМАНДЫ ---
+        else {
+            printf(C_BRIGHT_RED "Неизвестная команда: %s\n" C_RESET, input);
+        }
     }
 }
 
 }
-
 
 // main() removed to avoid duplicate symbol
